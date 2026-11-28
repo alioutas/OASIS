@@ -1,8 +1,11 @@
 ---
 title: "" #"OASIS Appended Library Report"
+pagetitle: "OASIS Appended Library Report"
 author: ""
 date: "`r format(Sys.Date(), '%Y.%m.%d')`"
-output: html_document
+output:
+  html_document:
+    mathjax: null
 params:
   bridges: NA
   toes: NA
@@ -19,11 +22,18 @@ params:
 #    encoding: UTF-8
 
 knitr::opts_chunk$set(echo = TRUE)
-require(tidyverse)
-require(DT)
-require(kableExtra)
-library(RColorBrewer)
-library(ggplot2)
+suppressPackageStartupMessages({
+  require(dplyr)
+  require(stringr)
+  require(DT)
+  require(kableExtra)
+  require(plotly)
+  require(bslib)
+  require(htmltools)
+  require(htmlwidgets)
+  library(RColorBrewer)
+  library(ggplot2)
+})
 
 # print all the datatables that are in the list params$bridges
 bridge_names <- c(uni_ms_appended = "Universal Mainstreet",
@@ -47,47 +57,48 @@ bridges_colnames <- c(unlist(sapply(params$bridges, colnames)))
 Oligopaints melting temperatures 
 ```{r temp_box, echo = F, warning=F, results='asis'}
 # Value box information creation
-
-    data <- density(params$valuebox_data, na.rm = TRUE)
-    
-    hover_text <- paste("Tm: ", round(data$x,2),"°C", "<br>Frequency: ", round(data$y, 2))
-    
-    sparkline<- plot_ly(x = data$x, y = data$y, type = 'scatter', mode = 'lines',
-            text = hover_text, hoverinfo = 'text') %>%
-      add_lines(
-      # x = ~x, y = ~y,
-      color = I("#F1C232"), span = I(1),
-      fill = 'tozeroy', alpha = 1
-    ) %>%
-    layout(
-      showlegend = FALSE,
-      xaxis = list(visible = T, showgrid = F, title = "Tm °C"),
-      yaxis = list(visible = F, showgrid = F, title = "Frequency"),
-      hovermode = "closest",
-      margin = list(t = 0, r = 0, l = 0, b = 0),
-      font = list(color = "black"),
-      paper_bgcolor = "transparent",
-      plot_bgcolor = "transparent"
-    ) %>%
-    config(displayModeBar = F) %>%
-    htmlwidgets::onRender(
-      "function(el) {
-      var ro = new ResizeObserver(function() {
-         var visible = el.offsetHeight > 200;
-         Plotly.relayout(el, {'xaxis.visible': visible});
-      });
-      ro.observe(el);
-    }"
-    )
+    tm_vals <- params$valuebox_data[is.finite(params$valuebox_data)]
+    if (length(tm_vals) >= 2) {
+      data <- density(tm_vals, na.rm = TRUE)
+      hover_text <- paste("Tm: ", round(data$x,2),"°C", "<br>Frequency: ", round(data$y, 2))
+      
+      sparkline <- plot_ly(x = data$x, y = data$y, type = 'scatter', mode = 'lines',
+              text = hover_text, hoverinfo = 'text') %>%
+        add_lines(
+          color = I("#F1C232"), span = I(1),
+          fill = 'tozeroy', alpha = 1
+        ) %>%
+        layout(
+          showlegend = FALSE,
+          xaxis = list(visible = T, showgrid = F, title = "Tm °C"),
+          yaxis = list(visible = F, showgrid = F, title = "Frequency"),
+          hovermode = "closest",
+          margin = list(t = 0, r = 0, l = 0, b = 0),
+          font = list(color = "black"),
+          paper_bgcolor = "transparent",
+          plot_bgcolor = "transparent"
+        ) %>%
+        config(displayModeBar = F) %>%
+        htmlwidgets::onRender(
+          "function(el) {
+          var ro = new ResizeObserver(function() {
+             var visible = el.offsetHeight > 200;
+             Plotly.relayout(el, {'xaxis.visible': visible});
+          });
+          ro.observe(el);
+        }"
+        )
+    } else {
+      sparkline <- NULL
+    }
 
 
 value_box(
  title = "Total Oligopaints",
- value = length(params$valuebox_data) ,
+ value = length(params$valuebox_data),
  p("Mean Tm ", round(mean(params$valuebox_data, na.rm = TRUE), 2), "°C", "\n","Median Tm", round(median(params$valuebox_data, na.rm = TRUE), 2), "°C"),
- # showcase = icon("dna")
  showcase = sparkline,
- full_screen = TRUE,
+ full_screen = TRUE
 )
 ```
 
@@ -96,48 +107,49 @@ Inter Oligopaints Genomic distances
 ```{r dist_box, echo = F, warning=F, results='asis'}
 
 # Value box information creation
-
-    data <- density(params$valuebox_data_dist, na.rm = TRUE)
-    
-    hover_text <- paste("Genomic distance: ", round(data$x,2),
-                        "<br>Frequency: ", round(data$y, 2))
-    
-    sparkline_dist<- plot_ly(x = data$x, y = data$y, type = 'scatter', mode = 'lines',
-            text = hover_text, hoverinfo = 'text') %>%
-      add_lines(
-      # x = ~x, y = ~y,
-      color = I("#F1C232"), span = I(1),
-      fill = 'tozeroy', alpha = 1
-    ) %>%
-    layout(
-      showlegend = FALSE,
-      xaxis = list(visible = F, showgrid = F, title = "Distance (log)", type = "log"),
-      yaxis = list(visible = F, showgrid = F, title = "Frequency"),
-      hovermode = "closest",
-      margin = list(t = 0, r = 0, l = 0, b = 0),
-      font = list(color = "black"),
-      paper_bgcolor = "transparent",
-      plot_bgcolor = "transparent"
-    ) %>%
-    config(displayModeBar = F) %>%
-    htmlwidgets::onRender(
-      "function(el) {
-      var ro = new ResizeObserver(function() {
-         var visible = el.offsetHeight > 200;
-         Plotly.relayout(el, {'xaxis.visible': visible});
-      });
-      ro.observe(el);
-    }"
-    )
+    dist_vals <- params$valuebox_data_dist[is.finite(params$valuebox_data_dist)]
+    if (length(dist_vals) >= 2) {
+      data <- density(dist_vals, na.rm = TRUE)
+      hover_text <- paste("Genomic distance: ", round(data$x,2),
+                          "<br>Frequency: ", round(data$y, 2))
+      
+      sparkline_dist <- plot_ly(x = data$x, y = data$y, type = 'scatter', mode = 'lines',
+              text = hover_text, hoverinfo = 'text') %>%
+        add_lines(
+          color = I("#F1C232"), span = I(1),
+          fill = 'tozeroy', alpha = 1
+        ) %>%
+        layout(
+          showlegend = FALSE,
+          xaxis = list(visible = F, showgrid = F, title = "Distance (log)", type = "log"),
+          yaxis = list(visible = F, showgrid = F, title = "Frequency"),
+          hovermode = "closest",
+          margin = list(t = 0, r = 0, l = 0, b = 0),
+          font = list(color = "black"),
+          paper_bgcolor = "transparent",
+          plot_bgcolor = "transparent"
+        ) %>%
+        config(displayModeBar = F) %>%
+        htmlwidgets::onRender(
+          "function(el) {
+          var ro = new ResizeObserver(function() {
+             var visible = el.offsetHeight > 200;
+             Plotly.relayout(el, {'xaxis.visible': visible});
+          });
+          ro.observe(el);
+        }"
+        )
+    } else {
+      sparkline_dist <- NULL
+    }
     
 
 value_box(
  title = "Mean Inter Oligopaints genomic distance",
  value = round(mean(params$valuebox_data_dist, na.rm = TRUE)),
  p("Median distance", round(median(params$valuebox_data_dist, na.rm = TRUE))),
- # showcase = icon("dna")
  showcase = sparkline_dist,
- full_screen = TRUE,
+ full_screen = TRUE
 )
 ```
 

@@ -36,7 +36,56 @@ require(bsplus)
 require(bslib)
 require(plotly)
 require(kableExtra)
+require(rmarkdown)
 #require(emo)
+
+## Ensure Pandoc is discoverable when running outside the RStudio IDE (e.g. CLI, Antigravity, VS Code)
+ensure_pandoc <- function() {
+  if (rmarkdown::pandoc_available("1.12.3")) {
+    return(invisible(TRUE))
+  }
+  arch <- Sys.info()[["machine"]]
+  ide_arch_dirs <- if (arch %in% c("arm64", "aarch64")) {
+    c(
+      "/Applications/RStudio.app/Contents/Resources/app/quarto/bin/tools/aarch64",
+      "/Applications/RStudio.app/Contents/Resources/app/quarto/bin/tools/x86_64",
+      "/Applications/Positron.app/Contents/Resources/app/quarto/bin/tools/aarch64",
+      "/Applications/Positron.app/Contents/Resources/app/quarto/bin/tools/x86_64"
+    )
+  } else {
+    c(
+      "/Applications/RStudio.app/Contents/Resources/app/quarto/bin/tools/x86_64",
+      "/Applications/RStudio.app/Contents/Resources/app/quarto/bin/tools/aarch64",
+      "/Applications/Positron.app/Contents/Resources/app/quarto/bin/tools/x86_64",
+      "/Applications/Positron.app/Contents/Resources/app/quarto/bin/tools/aarch64"
+    )
+  }
+  candidate_dirs <- unique(c(
+    Sys.getenv("RSTUDIO_PANDOC", unset = ""),
+    ide_arch_dirs,
+    "/Applications/RStudio.app/Contents/Resources/app/quarto/bin/tools",
+    "/Applications/RStudio.app/Contents/MacOS/quarto/bin/tools",
+    "/Applications/RStudio.app/Contents/MacOS/pandoc",
+    "/Applications/quarto/bin/tools",
+    "/opt/homebrew/bin",
+    "/usr/local/bin",
+    path.expand("~/.local/bin"),
+    "/usr/bin"
+  ))
+  candidate_dirs <- candidate_dirs[nzchar(candidate_dirs) & dir.exists(candidate_dirs)]
+  pandoc_exe <- if (.Platform$OS.type == "windows") "pandoc.exe" else "pandoc"
+  for (d in candidate_dirs) {
+    if (file.exists(file.path(d, pandoc_exe))) {
+      Sys.setenv(RSTUDIO_PANDOC = d)
+      rmarkdown::find_pandoc(dir = d, cache = FALSE)
+      if (rmarkdown::pandoc_available("1.12.3")) {
+        return(invisible(TRUE))
+      }
+    }
+  }
+  invisible(FALSE)
+}
+ensure_pandoc()
 
 
 ## App options
@@ -278,7 +327,7 @@ ui <- fluidPage(
                                    #checkboxInput(inputId = "auto_uni", "Auto append the same universal Mainsteet and Backstreet sequence to all Oligopaints.", TRUE),
                                    #tippy_this("auto_uni", "<strong>When selected, OASIS will autotmatically append a unique pair of universal sequences for every chrosomosome found in your Main and/or Back Street .bed files. You do not need to upload a universal .bed file only Main and/or Back street files.)</strong>" ),
                                    conditionalPanel(
-                                     condition = "input.streets.includes('uni_ms')", 
+                                     condition = "input.streets && input.streets.includes('uni_ms')", 
                                      fileInput(inputId = "UNI_ms", "Choose Mainstreet Universal Sequence", multiple = FALSE,
                                                accept = c(
                                                  "text/csv",
@@ -286,7 +335,7 @@ ui <- fluidPage(
                                                  ".csv",
                                                  ".bed"))),
                                    conditionalPanel(
-                                     condition = "input.streets.includes('uni_bs')",
+                                     condition = "input.streets && input.streets.includes('uni_bs')",
                                      fileInput(inputId = "UNI_bs", "Choose Backstreet Universal Sequence", multiple = FALSE,
                                                accept = c(
                                                  "text/csv",
@@ -296,7 +345,7 @@ ui <- fluidPage(
                                    
                                    # conditional file selection of MainStreets
                                    conditionalPanel(
-                                     condition = "input.streets.includes('ms1')",
+                                     condition = "input.streets && input.streets.includes('ms1')",
                                      fileInput(inputId = "MS1", "Choose Mainstreet 1", multiple = FALSE,
                                                accept = c(
                                                  "text/csv",
@@ -304,7 +353,7 @@ ui <- fluidPage(
                                                  ".csv",
                                                  ".bed"))),
                                    conditionalPanel(
-                                     condition = "input.streets.includes('ms2')",
+                                     condition = "input.streets && input.streets.includes('ms2')",
                                      fileInput(inputId = "MS2", "Choose Mainstreet 2", multiple = FALSE,
                                                accept = c(
                                                  "text/csv",
@@ -314,7 +363,7 @@ ui <- fluidPage(
                                    
                                    # conditional file selection of BackStreets
                                    conditionalPanel(
-                                     condition = "input.streets.includes('bs1')",
+                                     condition = "input.streets && input.streets.includes('bs1')",
                                      fileInput(inputId = "BS1", "Choose Backstreet 1", multiple = FALSE,
                                                accept = c(
                                                  "text/csv",
@@ -323,7 +372,7 @@ ui <- fluidPage(
                                                  ".bed")),
                                      checkboxInput(inputId = "same_BS1", "Backstreet 1 same as Mainstreet 1", FALSE)),
                                    conditionalPanel(
-                                     condition = "input.streets.includes('bs2')",
+                                     condition = "input.streets && input.streets.includes('bs2')",
                                      fileInput(inputId = "BS2", "Choose Backstreet 2", multiple = FALSE,
                                                accept = c(
                                                  "text/csv",
@@ -367,7 +416,7 @@ ui <- fluidPage(
                                    # checkboxInput(inputId = "intersected_auto_uni", "Auto append the same universal Mainsteet and Backstreet sequence to all Oligopaints.", TRUE),
                                    #  tippy_this("intersected_auto_uni", "<strong>When selected, OASIS will autotmatically append a unique pair of universal sequences for every chrosomosome found in your Main and/or Back Street .bed files. You do not need to upload a universal .bed file only Main and/or Back street files.)</strong>" ),
                                    conditionalPanel(
-                                     condition = "input.intersected_streets.includes('intersected_uni_ms')", 
+                                     condition = "input.intersected_streets && input.intersected_streets.includes('intersected_uni_ms')", 
                                      fileInput(inputId = "intersected_UNI_ms", "Choose Mainstreet Universal Sequence", multiple = FALSE,
                                                accept = c(
                                                  "text/csv",
@@ -375,7 +424,7 @@ ui <- fluidPage(
                                                  ".csv",
                                                  ".bed"))),
                                    conditionalPanel(
-                                     condition = "input.intersected_streets.includes('intersected_uni_bs')",
+                                     condition = "input.intersected_streets && input.intersected_streets.includes('intersected_uni_bs')",
                                      fileInput(inputId = "intersected_UNI_bs", "Choose Backstreet Universal Sequence", multiple = FALSE,
                                                accept = c(
                                                  "text/csv",
@@ -387,7 +436,7 @@ ui <- fluidPage(
                                    
                                    # conditional file selection of MainStreets
                                    conditionalPanel(
-                                     condition = "input.intersected_streets.includes('intersected_ms1')",
+                                     condition = "input.intersected_streets && input.intersected_streets.includes('intersected_ms1')",
                                      hr(),
                                      fileInput(inputId = "intersected_MS1", "Choose Main Street 1", multiple = FALSE,
                                                accept = c(
@@ -397,7 +446,7 @@ ui <- fluidPage(
                                                  ".bed")
                                      )),
                                    conditionalPanel(
-                                     condition = "input.intersected_streets.includes('intersected_ms2')",
+                                     condition = "input.intersected_streets && input.intersected_streets.includes('intersected_ms2')",
                                      hr(),
                                      fileInput(inputId = "intersected_MS2", "Choose Main Street 2", multiple = FALSE,
                                                accept = c(
@@ -409,7 +458,7 @@ ui <- fluidPage(
                                    
                                    # conditional file selection of BackStreets
                                    conditionalPanel(
-                                     condition = "input.intersected_streets.includes('intersected_bs1')",
+                                     condition = "input.intersected_streets && input.intersected_streets.includes('intersected_bs1')",
                                      hr(),
                                      fileInput(inputId = "intersected_BS1", "Choose Back Street 1", multiple = FALSE,
                                                accept = c(
@@ -420,7 +469,7 @@ ui <- fluidPage(
                                      checkboxInput(inputId = "intersected_same_BS1", "Backstreet1 same as Mainstreet 1", FALSE)
                                    ),
                                    conditionalPanel(
-                                     condition = "input.intersected_streets.includes('intersected_bs2')",
+                                     condition = "input.intersected_streets && input.intersected_streets.includes('intersected_bs2')",
                                      hr(),
                                      fileInput(inputId = "intersected_BS2", "Choose Back Street 2", multiple = FALSE,
                                                accept = c(
@@ -565,7 +614,7 @@ ui <- fluidPage(
                                  fluidRow(
                                    column(6, div(style = "Topleft"),
                                           conditionalPanel(
-                                            condition = "input.streets.includes('uni_ms')", # && input.auto_uni==0
+                                            condition = "input.streets && input.streets.includes('uni_ms')", # && input.auto_uni==0
                                             h3(textOutput("uni_n_ms")),
                                             h4("Universal Mainstreet sequence summary"),
                                             DT::dataTableOutput("summary_UNI_ms"),
@@ -576,7 +625,7 @@ ui <- fluidPage(
                                    ),
                                    column(6,div(style = "Topright"),
                                           conditionalPanel(
-                                            condition = "input.streets.includes('uni_bs') ", #&& input.auto_uni==0
+                                            condition = "input.streets && input.streets.includes('uni_bs')", #&& input.auto_uni==0
                                             h3(textOutput("uni_n_bs")),
                                             h4("Universal Backstreet sequence summary"),
                                             DT::dataTableOutput("summary_UNI_bs"),
@@ -597,7 +646,7 @@ ui <- fluidPage(
                                           #   DT::dataTableOutput("table_MS"),
                                           #   br()),
                                           conditionalPanel(
-                                            condition = "input.streets.includes('ms1')",
+                                            condition = "input.streets && input.streets.includes('ms1')",
                                             h3(textOutput("ms1_n")),
                                             h4("Mainstreet 1 summary"),
                                             DT::dataTableOutput("summary_MS1"),
@@ -605,7 +654,7 @@ ui <- fluidPage(
                                             # DT::dataTableOutput("table_MS1"),
                                             br()),
                                           conditionalPanel(
-                                            condition = "input.streets.includes('ms2')",
+                                            condition = "input.streets && input.streets.includes('ms2')",
                                             h3(textOutput("ms2_n")),
                                             h4("Mainstreet 2 summary"),
                                             DT::dataTableOutput("summary_MS2"),
@@ -624,7 +673,7 @@ ui <- fluidPage(
                                           #   DT::dataTableOutput("table_BS"),
                                           #   br()),
                                           conditionalPanel(
-                                            condition = "input.streets.includes('bs1') && input.same_BS1==0",
+                                            condition = "input.streets && input.streets.includes('bs1') && input.same_BS1==0",
                                             h3(textOutput("bs1_n")),
                                             h4("Backstreet 1 summary"),
                                             DT::dataTableOutput("summary_BS1"),
@@ -632,7 +681,7 @@ ui <- fluidPage(
                                             # DT::dataTableOutput("table_BS1"),
                                             br()),
                                           conditionalPanel(
-                                            condition = "input.streets.includes('bs2') && input.same_BS2==0",
+                                            condition = "input.streets && input.streets.includes('bs2') && input.same_BS2==0",
                                             h3(textOutput("bs2_n")),
                                             h4("Backstreet 2 summary"),
                                             DT::dataTableOutput("summary_BS2"),
@@ -648,7 +697,7 @@ ui <- fluidPage(
                                  fluidRow(
                                    column(6,div(style = "Topleft"),
                                           conditionalPanel(
-                                            condition = "input.intersected_streets.includes('intersected_uni_ms') ", #&& input.intersected_auto_uni==0
+                                            condition = "input.intersected_streets && input.intersected_streets.includes('intersected_uni_ms')", #&& input.intersected_auto_uni==0
                                             h3(textOutput("intersected_uni_n_ms")),
                                             h4("Universal Mainstreet sequence summary"),
                                             DT::dataTableOutput("intersected_summary_UNI_ms"),
@@ -659,7 +708,7 @@ ui <- fluidPage(
                                    ),
                                    column(6,div(style = "Topright"),
                                           conditionalPanel(
-                                            condition = "input.intersected_streets.includes('intersected_uni_bs') ", #&& input.intersected_auto_uni==0
+                                            condition = "input.intersected_streets && input.intersected_streets.includes('intersected_uni_bs')", #&& input.intersected_auto_uni==0
                                             h3(textOutput("intersected_uni_n_bs")),
                                             h4("Universal Backstreet sequence summary"),
                                             DT::dataTableOutput("intersected_summary_UNI_bs"),
@@ -680,7 +729,7 @@ ui <- fluidPage(
                                           #   DT::dataTableOutput("intersected_table_MS"),
                                           #   br()),
                                           conditionalPanel(
-                                            condition = "input.intersected_streets.includes('intersected_ms1')",
+                                            condition = "input.intersected_streets && input.intersected_streets.includes('intersected_ms1')",
                                             h3(textOutput("intersected_ms1_n")),
                                             h4("Mainstreet 1 summary"),
                                             DT::dataTableOutput("intersected_summary_MS1"),
@@ -688,26 +737,26 @@ ui <- fluidPage(
                                             # DT::dataTableOutput("intersected_table_MS1"),
                                             br()),
                                           conditionalPanel(
-                                            condition = "input.intersected_streets.includes('intersected_ms2')",
+                                            condition = "input.intersected_streets && input.intersected_streets.includes('intersected_ms2')",
                                             h3(textOutput("intersected_ms2_n")),
                                             h4("Mainstreet 2 summary"),
                                             DT::dataTableOutput("intersected_summary_MS2"),
                                             # h4("Mainstreet 2"),
-                                            # DT::dataTableOutput("intersected_table_MS2"),
+                                            # DT::dataTableOutput("table_MS2"),
                                             br()),
                                           br()
                                    ),
                                    column(6,div(style = "Topright"),
+                                          # conditionalPanel(
+                                          #   condition = "input.intersected_streets && input.intersected_streets.includes('intersected_bs') && input.intersected_same_BS==0",
+                                          #   h3(textOutput("intersected_bs_n")),
+                                          #   h4("Backstreet(s) summary"),
+                                          #   DT::dataTableOutput("intersected_summary_BS"),
+                                          #   # h4("Backstreet(s)"),
+                                          #   # DT::dataTableOutput("intersected_table_BS"),
+                                          #   br()),
                                           conditionalPanel(
-                                            condition = "input.intersected_streets.includes('intersected_bs') && input.intersected_same_BS==0",
-                                            h3(textOutput("intersected_bs_n")),
-                                            h4("Backstreet(s) summary"),
-                                            DT::dataTableOutput("intersected_summary_BS"),
-                                            # h4("Backstreet(s)"),
-                                            # DT::dataTableOutput("intersected_table_BS"),
-                                            br()),
-                                          conditionalPanel(
-                                            condition = "input.intersected_streets.includes('intersected_bs1') && input.intersected_same_BS1==0",
+                                            condition = "input.intersected_streets && input.intersected_streets.includes('intersected_bs1') && input.intersected_same_BS1==0",
                                             h3(textOutput("intersected_bs1_n")),
                                             h4("Backstreet 1 summary"),
                                             DT::dataTableOutput("intersected_summary_BS1"),
@@ -715,7 +764,7 @@ ui <- fluidPage(
                                             # DT::dataTableOutput("intersected_table_BS1"),
                                             br()),
                                           conditionalPanel(
-                                            condition = "input.intersected_streets.includes('intersected_bs2') && input.intersected_same_BS2==0",
+                                            condition = "input.intersected_streets && input.intersected_streets.includes('intersected_bs2') && input.intersected_same_BS2==0",
                                             h3(textOutput("intersected_bs2_n")),
                                             h4("Backstreet 2 summary"),
                                             DT::dataTableOutput("intersected_summary_BS2"),
@@ -1110,27 +1159,27 @@ ui <- fluidPage(
                         # textOutput("test_text2"),
                         ################################################## END DELETE   ######################### 
                         conditionalPanel(
-                          condition = "input.streets.includes(uni_ms)", 
+                          condition = "(input.streets && input.streets.includes('uni_ms')) || (input.intersected_streets && input.intersected_streets.includes('intersected_uni_ms'))", 
                           appened_opsUI(id = 'uni_ms')
                         ),
                         conditionalPanel(
-                          condition = "input.streets.includes(uni_bs)",
+                          condition = "(input.streets && input.streets.includes('uni_bs')) || (input.intersected_streets && input.intersected_streets.includes('intersected_uni_bs'))",
                           appened_opsUI(id = 'uni_bs')
                         ),
                         conditionalPanel(
-                          condition = "input.streets.includes(ms1)",
+                          condition = "(input.streets && input.streets.includes('ms1')) || (input.intersected_streets && input.intersected_streets.includes('intersected_ms1'))",
                           appened_opsUI(id = 'ms1')
                         ),
                         conditionalPanel(
-                          condition = "input.streets.includes(ms2)",
+                          condition = "(input.streets && input.streets.includes('ms2')) || (input.intersected_streets && input.intersected_streets.includes('intersected_ms2'))",
                           appened_opsUI(id = 'ms2')
                         ),
                         conditionalPanel(
-                          condition = "input.streets.includes(bs1)",
+                          condition = "(input.streets && input.streets.includes('bs1')) || (input.intersected_streets && input.intersected_streets.includes('intersected_bs1'))",
                           appened_opsUI(id = 'bs1')
                         ),
                         conditionalPanel(
-                          condition = "input.streets.includes(bs2)",
+                          condition = "(input.streets && input.streets.includes('bs2')) || (input.intersected_streets && input.intersected_streets.includes('intersected_bs2'))",
                           appened_opsUI(id = 'bs2')
                         )
                          
@@ -4952,29 +5001,58 @@ ops_organism <- reactive({
   # Panel SELECT Downloads SERVER
   ###############-----------------------------------/3/-------------------------- ######################## 
 
+  render_oasis_report <- function(output_filename = "OASIS_report.html") {
+    if (!ensure_pandoc()) {
+      stop(
+        "Pandoc (>= 1.12.3) is required to create the OASIS report and was not found. ",
+        "Please install Pandoc (e.g. `brew install pandoc`) or RStudio, or set the RSTUDIO_PANDOC environment variable."
+      )
+    }
+    report_src <- if (file.exists("OASIS_report_2.Rmd")) {
+      normalizePath("OASIS_report_2.Rmd", mustWork = TRUE)
+    } else if (file.exists(file.path("OASIS_app", "OASIS_report_2.Rmd"))) {
+      normalizePath(file.path("OASIS_app", "OASIS_report_2.Rmd"), mustWork = TRUE)
+    } else {
+      stop("Could not locate OASIS_report_2.Rmd.")
+    }
+    
+    report_dir <- tempfile("oasis_report_")
+    dir.create(report_dir, recursive = TRUE, showWarnings = FALSE)
+    tempReport <- file.path(report_dir, "OASIS_report.Rmd")
+    file.copy(report_src, tempReport, overwrite = TRUE)
+    
+    rmarkdown::render(
+      input = tempReport,
+      output_file = output_filename,
+      output_dir = report_dir,
+      intermediates_dir = report_dir,
+      params = list(
+        bridges = bridges(),
+        amp_primers = amp_primers(),
+        valuebox_data = valuebox_data(),
+        valuebox_data_dist = valuebox_data_dist(),
+        ops_organism = ops_organism()
+      ),
+      envir = new.env(parent = globalenv()),
+      quiet = TRUE
+    )
+  }
+
   # OASIS HTML report
   output$OASISReport <- renderUI({ 
     validate(
       need(input$append != 0, "No Oligopaints appended yet... go back to 'Upload' / 'Barcodes' tabs.")
     )
     
-    tempReport <- file.path(tempdir(), "report.Rmd")
-    file.copy('OASIS_report_2.Rmd', tempReport, overwrite = TRUE)
+    rmarkdown_output <- render_oasis_report("OASIS_report.html")
+    on.exit(unlink(dirname(rmarkdown_output), recursive = TRUE), add = TRUE)
+    html_content <- paste(readLines(rmarkdown_output, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
     
-    rmarkdown_output <- rmarkdown::render(
-      tempReport,
-      params = list(
-        bridges = bridges(),
-        amp_primers = amp_primers(),
-        # order_file = appended_oligopaints()["appended_oligopaint"],
-        valuebox_data = valuebox_data(),
-        valuebox_data_dist = valuebox_data_dist(),
-        ops_organism = ops_organism()
-      ),
-      envir = globalenv()#new.env(parent = globalenv())
+    tags$iframe(
+      srcdoc = html_content,
+      style = "width: 100%; min-height: 900px; border: none;",
+      onload = "try { this.style.height = Math.max(900, this.contentWindow.document.documentElement.scrollHeight + 40) + 'px'; } catch(e) {}"
     )
-    # includeMarkdown(knitr::knit(rmarkdown_output))
-    HTML(markdown::markdownToHTML(includeMarkdown(knitr::knit(rmarkdown_output))))
   })
 
   output$download_zip_files <- downloadHandler(
@@ -4982,9 +5060,11 @@ ops_organism <- reactive({
       paste0("OASIS_output_", Sys.Date(), ".zip")
     },
     content = function(file) {
-      # Create a temporary directory to store the files
-      temp_dir <- tempdir()
-      temp_files <- list()
+      # Create an isolated temporary directory to store the files
+      temp_dir <- tempfile("oasis_zip_")
+      dir.create(temp_dir, recursive = TRUE, showWarnings = FALSE)
+      on.exit(unlink(temp_dir, recursive = TRUE), add = TRUE)
+      temp_files <- character(0)
       
       if("all_df" %in% input$download_files){
         all_file <- file.path(temp_dir, "OASIS_all_datatable.csv")
@@ -5006,21 +5086,8 @@ ops_organism <- reactive({
       }
       
       if ("report" %in% input$download_files) {
-        tempReport <- file.path(tempdir(), "OASIS_report.Rmd")
-        file.copy('OASIS_report_2.Rmd', tempReport, overwrite = TRUE)
-        
-        rendered_report <- rmarkdown::render(
-          tempReport,
-          params = list(
-            bridges = bridges(),
-            amp_primers = amp_primers(),
-            valuebox_data = valuebox_data(),
-            valuebox_data_dist = valuebox_data_dist()
-          ),
-          envir = globalenv()
-        )
-        
-        # Assuming the output from render is the path to the HTML file
+        rendered_report <- render_oasis_report("OASIS_report.html")
+        on.exit(unlink(dirname(rendered_report), recursive = TRUE), add = TRUE)
         temp_files <- c(temp_files, rendered_report)
       }
       
