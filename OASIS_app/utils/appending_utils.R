@@ -51,7 +51,67 @@ default_actsec <- data.frame(
   Sequence = c("GGTCTTACAGCGGCGCAATG"))
 
 
+# GitHub Release base URL for large reference files
+GITHUB_RELEASE_BASE <- Sys.getenv(
+  "OASIS_RELEASE_URL",
+  unset = "https://github.com/alioutas/OASIS/releases/download/reference-data-v1"
+)
+
+# Resolve a reference file from local cache / bundled path first, falling back to GitHub Release URL
+resolve_reference_source <- function(ref_df, selected_name) {
+  row_idx <- which(ref_df$Name == selected_name)
+  if (length(row_idx) == 0) {
+    stop(sprintf("Reference entry not found: %s", selected_name))
+  }
+  row <- ref_df[row_idx[1], , drop = FALSE]
+
+  # 1. Check bundled local_path (e.g. ./barcodes/... or ./oligopaints/...)
+  if ("local_path" %in% names(row) && !is.na(row$local_path) && nzchar(row$local_path) && file.exists(row$local_path)) {
+    return(row$local_path)
+  }
+
+  # 2. Check optional OASIS_CACHE_DIR environment variable
+  cache_dir <- Sys.getenv("OASIS_CACHE_DIR", unset = "")
+  if (nzchar(cache_dir) && "file" %in% names(row) && !is.na(row$file) && nzchar(row$file)) {
+    cached_file <- file.path(cache_dir, row$file)
+    if (file.exists(cached_file)) {
+      return(cached_file)
+    }
+  }
+
+  # 3. Pull from GitHub Release URL
+  return(row$link)
+}
+
 # oligopaints table
+oligopaint_files <- c(
+  "hg38_all_newBalance.zip",
+  "hg19_all_newBalance.zip",
+  "chm13_all_newBalance.zip",
+  "mm39_all_newBalance.zip",
+  "mm10_all_newBalance.zip",
+  "mm9_all_newBalance.zip",
+  "dm6_all_newBalance.zip",
+  "ce11_all_newBalance.zip",
+  "danRer11_all_newBalance.zip",
+  "TAIR10_all_newBalance.zip",
+  "sacCer3_all_newBalance.zip",
+  "rn6_all_newBalance.zip",
+  "galGal5_all_newBalance.zip",
+  "galGal6_all_newBalance.zip",
+  "rheMac10_all_newBalance.zip",
+  "xenTro10_all_newBalance.zip",
+  "Nfu_20140520_all_newBalance.zip",
+  "AaegL5.0_all_newBalance.zip",
+  "susScr11_all_newBalance.zip",
+  "ASM694v2_all_newBalance.zip",
+  "sScyCan1.1_all_newBalance.zip",
+  "hg38b_all_newBalance.zip",
+  "hg19b_all_newBalance.zip",
+  "hg19_2012_all_newBalance.zip",
+  "iFISH4U_all_newBalance.zip"
+)
+
 default_oligopaints <- data.frame(
   Name = c("hg38 newBalance", 
            "hg19 newBalance", 
@@ -78,149 +138,62 @@ default_oligopaints <- data.frame(
            "OligoMiner hg19 balance",
            "2012 oligopaints hg19",
            "iFISH4U 40-mer hg19"),
-  link = c("http://hmsrsc-wulab-data.s3.amazonaws.com/oligopaints/hg38_all_newBalance.zip",
-    "http://hmsrsc-wulab-data.s3.amazonaws.com/oligopaints/hg19_all_newBalance.zip",
-    "http://hmsrsc-wulab-data.s3.amazonaws.com/oligopaints/chm13_all_newBalance.zip",
-    "http://hmsrsc-wulab-data.s3.amazonaws.com/oligopaints/mm39_all_newBalance.zip",
-    "http://hmsrsc-wulab-data.s3.amazonaws.com/oligopaints/mm10_all_newBalance.zip",
-    "http://hmsrsc-wulab-data.s3.amazonaws.com/oligopaints/mm9_all_newBalance.zip",
-    "http://hmsrsc-wulab-data.s3.amazonaws.com/oligopaints/dm6_all_newBalance.zip",
-    "http://hmsrsc-wulab-data.s3.amazonaws.com/oligopaints/ce11_all_newBalance.zip",
-    "http://hmsrsc-wulab-data.s3.amazonaws.com/oligopaints/danRer11_all_newBalance.zip",
-    "http://hmsrsc-wulab-data.s3.amazonaws.com/oligopaints/TAIR10_all_newBalance.zip",
-    "http://hmsrsc-wulab-data.s3.amazonaws.com/oligopaints/sacCer3_all_newBalance.zip",
-    "http://hmsrsc-wulab-data.s3.amazonaws.com/oligopaints/rn6_all_newBalance.zip",
-    "http://hmsrsc-wulab-data.s3.amazonaws.com/oligopaints/galGal5_all_newBalance.zip",
-    "http://hmsrsc-wulab-data.s3.amazonaws.com/oligopaints/galGal6_all_newBalance.zip",
-    "http://hmsrsc-wulab-data.s3.amazonaws.com/oligopaints/rheMac10_all_newBalance.zip1",
-    "http://hmsrsc-wulab-data.s3.amazonaws.com/oligopaints/xenTro10_all_newBalance.zip",
-    "http://hmsrsc-wulab-data.s3.amazonaws.com/oligopaints/Nfu_20140520_all_newBalance.zip",
-    "http://hmsrsc-wulab-data.s3.amazonaws.com/oligopaints/AaegL5.0_all_newBalance.zip",
-    "http://hmsrsc-wulab-data.s3.amazonaws.com/oligopaints/susScr11_all_newBalance.zip",
-    "http://hmsrsc-wulab-data.s3.amazonaws.com/oligopaints/ASM694v2_all_newBalance.zip",
-    "http://hmsrsc-wulab-data.s3.amazonaws.com/oligopaints/sScyCan1.1_all_newBalance.zip",
-    "http://hmsrsc-wulab-data.s3.amazonaws.com/oligopaints/hg38b_all_newBalance.zip1",
-    "http://hmsrsc-wulab-data.s3.amazonaws.com/oligopaints/hg19b_all_newBalance.zip",
-    "http://hmsrsc-wulab-data.s3.amazonaws.com/oligopaints/hg19_2012_all_newBalance.zip",
-    "http://hmsrsc-wulab-data.s3.amazonaws.com/oligopaints/iFISH4U_all_newBalance.zip")
-  # links from Antonios Lioutas Dropbox
-  # link = c(#"https://www.dropbox.com/scl/fi/0b2zyqjpsb0p9rjvj8yzc/hg38_all_newBalance.zip?rlkey=cn7vr23qvzqsicd2fqonqns05&dl=1",
-  #          'http://hmsrsc-wulab-data.s3.amazonaws.com/oligopaints/hg38_all_newBalance.zip',
-  #          "https://www.dropbox.com/scl/fi/s1xozcdmahgr21cuc7rc9/hg19_all_newBalance.zip?rlkey=e9systtyq0s3njdrm9icadm4p&dl=1",
-  #          "https://www.dropbox.com/scl/fi/grqcj57i3rezpj0j1xw4n/chm13_all_newBalance.zip?rlkey=k9iwbgnd8h8hkukbcgqqtml5m&dl=1",
-  #          "https://www.dropbox.com/scl/fi/jndqqj3jrnjtplmbiop73/mm39_all_newBalance.zip?rlkey=fe1fh6kh1cp4yvjetd6evhwly&dl=1",
-  #          "https://www.dropbox.com/scl/fi/stcg03kj9esgw5h6w3eve/mm10_all_newBalance.zip?rlkey=2r8lj18b80o7w7mq43bf0wtvn&dl=1",
-  #          "https://www.dropbox.com/scl/fi/k3rpaumj8ajvlcb7jbvis/mm9_all_newBalance.zip?rlkey=1scdxee5k82ff4a3bovjewr8l&dl=1",
-  #          "https://www.dropbox.com/scl/fi/swxbdzxrufivke4jickov/dm6_all_newBalance.zip?rlkey=9bzz2vwoy88cax1uh4evrxubv&dl=1",
-  #          "https://www.dropbox.com/scl/fi/ygyndahitvef71mgcw3ct/ce11_all_newBalance.zip?rlkey=i3o1zybfrs3olwt44ggr2iuzu&dl=1",
-  #          "https://www.dropbox.com/scl/fi/39l9i8sv3b4q5rgoia5ui/danRer11_all_newBalance.zip?rlkey=54oqf23rzfvsd5vgqgs8dnah7&dl=1",
-  #          "https://www.dropbox.com/scl/fi/tvc508cy2bexmmliaa4hy/TAIR10_all_newBalance.zip?rlkey=4udybokzbvz8j285ywf8r3cfm&dl=1",
-  #          "https://www.dropbox.com/scl/fi/e4pcksr2ss4qhhe1dr3fy/sacCer3_all_newBalance.zip?rlkey=opyv39166f27f7y0taq90nvh0&dl=1",
-  #          "https://www.dropbox.com/scl/fi/np8801n6a05a9r816tor5/rn6_all_newBalance.zip?rlkey=i3tlc4puarshmunsccw50ys7s&dl=1",
-  #          "https://www.dropbox.com/scl/fi/mf2sktcd9bh46zc0odltr/galGal5_all_newBalance.zip?rlkey=iv4pkv6yijlu055vvwwkl282h&dl=1",
-  #          "https://www.dropbox.com/scl/fi/9xzivtglqi26uh05mmot3/galGal6_all_newBalance.zip?rlkey=tys965xj2yp8cd3vv2hqvb3fp&dl=1",
-  #          "https://www.dropbox.com/scl/fi/ns4lnfd6l8rc9srfs2dpa/rheMac10_all_newBalance.zip?rlkey=1loz57thphnf5w3t5xbkbtl5t&dl=1",
-  #          "https://www.dropbox.com/scl/fi/5trswh7wzts0d7lk939hu/xenTro10_all_newBalance.zip?rlkey=arvfdmo98qgzp2cydpcuu1wtm&dl=1",
-  #          "https://www.dropbox.com/scl/fi/xxsgo4w79tcanzv0d13eu/Nfu_20140520_all_newBalance.zip?rlkey=4xfls4sm2vv6u7jgtqzh87810&dl=1",
-  #          "https://www.dropbox.com/scl/fi/9sgu0wl1weo3r6ji2im5k/AaegL5.0_all_newBalance.zip?rlkey=pd2vbp9kug30qyoj6gqocd7sr&dl=1",
-  #          "https://www.dropbox.com/scl/fi/0vxj10vvad6rv3aduojdx/susScr11_all_newBalance.zip?rlkey=19wktl3uu2pern1ae8kl1zmt4&dl=1",
-  #          "https://www.dropbox.com/scl/fi/at3bbj9n08zt0krtjih72/ASM694v2_all_newBalance.zip?rlkey=xh5tl0tdj6g4tq887h8jn56vb&dl=1",
-  #          "https://www.dropbox.com/scl/fi/9ycqfam4b5sdvzmgc8i4i/sScyCan1.1_all_newBalance.zip?rlkey=czb8qwvhs3rw1el3n5v6bga00&dl=1",
-  #          "https://www.dropbox.com/scl/fi/2teqfar9d1f9q60mnuq1k/hg38b_all_newBalance.zip?rlkey=eu20zqga9nxjbbivy2ivmw2hd&dl=1",
-  #          "https://www.dropbox.com/scl/fi/uo4mkwc1ejat452fym64g/hg19b_all_newBalance.zip?rlkey=ya169ray41n8pbtrukzlskesz&dl=1",
-  #          "https://www.dropbox.com/scl/fi/u2yzjxrullb1tmiks0hz4/hg19_2012_all_newBalance.zip?rlkey=7202f7uyjgmilkanz4rvouwbs&dl=1",
-  #          "https://www.dropbox.com/scl/fi/4iravbdz8p0v0659tup0k/iFISH4U_all_newBalance.zip?rlkey=il7wc1ibrf4fkv6ugvpcl39hq&dl=1")
-  # links from PaintSHOP
-  # link = c("https://paintshop-bucket.s3.amazonaws.com/v1.2/resources/all/hg38_all_newBalance.zip",
-  #          "https://paintshop-bucket.s3.amazonaws.com/v1.2/resources/all/hg19_all_newBalance.zip",
-  #          "https://paintshop-bucket.s3.amazonaws.com/v1.2/resources/all/chm13_all_newBalance.zip",
-  #          "https://paintshop-bucket.s3.amazonaws.com/v1.2/resources/all/mm39_all_newBalance.zip",
-  #          "https://paintshop-bucket.s3.amazonaws.com/v1.2/resources/all/mm10_all_newBalance.zip",
-  #          "https://paintshop-bucket.s3.amazonaws.com/v1.2/resources/all/mm9_all_newBalance.zip",
-  #          "https://paintshop-bucket.s3.amazonaws.com/v1.2/resources/all/dm6_all_newBalance.zip",
-  #          "https://paintshop-bucket.s3.amazonaws.com/v1.2/resources/all/ce11_all_newBalance.zip",
-  #          "https://paintshop-bucket.s3.amazonaws.com/v1.2/resources/all/danRer11_all_newBalance.zip",
-  #          "https://paintshop-bucket.s3.amazonaws.com/v1.2/resources/all/TAIR10_all_newBalance.zip",
-  #          "https://paintshop-bucket.s3.amazonaws.com/v1.2/resources/all/sacCer3_all_newBalance.zip",
-  #          "https://paintshop-bucket.s3.amazonaws.com/v1.2/resources/all/rn6_all_newBalance.zip",
-  #          "https://paintshop-bucket.s3.amazonaws.com/v1.2/resources/all/galGal5_all_newBalance.zip",
-  #          "https://paintshop-bucket.s3.amazonaws.com/v1.2/resources/all/galGal6_all_newBalance.zip",
-  #          "https://paintshop-bucket.s3.amazonaws.com/v1.2/resources/all/rheMac10_all_newBalance.zip",
-  #          "https://paintshop-bucket.s3.amazonaws.com/v1.2/resources/all/xenTro10_all_newBalance.zip",
-  #          "https://paintshop-bucket.s3.amazonaws.com/v1.2/resources/all/Nfu_20140520_all_newBalance.zip",
-  #          "https://paintshop-bucket.s3.amazonaws.com/v1.2/resources/all/AaegL5.0_all_newBalance.zip",
-  #          "https://paintshop-bucket.s3.amazonaws.com/v1.2/resources/all/susScr11_all_newBalance.zip",
-  #          "https://paintshop-bucket.s3.amazonaws.com/v1.2/resources/all/ASM694v2_all_newBalance.zip",
-  #          "https://paintshop-bucket.s3.amazonaws.com/v1.2/resources/all/sScyCan1.1_all_newBalance.zip",
-  #          "https://paintshop-bucket.s3.amazonaws.com/v1.2/resources/all/hg38b_all_newBalance.zip",
-  #          "https://paintshop-bucket.s3.amazonaws.com/v1.2/resources/all/hg19b_all_newBalance.zip",
-  #          "https://paintshop-bucket.s3.amazonaws.com/v1.2/resources/all/hg19_2012_all_newBalance.zip",
-  #          "https://paintshop-bucket.s3.amazonaws.com/v1.2/resources/all/iFISH4U_all_newBalance.zip"           
-  #          )
+  file = oligopaint_files,
+  local_path = file.path("./oligopaints", oligopaint_files),
+  link = paste0(GITHUB_RELEASE_BASE, "/", oligopaint_files),
+  stringsAsFactors = FALSE
 )
 
 # select the available barcodes for OS and seqOS
+os_barcode_organisms <- c(
+  "3K - hg38 mm10 dm6 wuhCor1 loxafr3 ce11",
+  "dm6",
+  "dmel",
+  "galGal4",
+  "hg38",
+  "hg38 mm10 dm6 galGal4 loxAfr3O imyakon",
+  "loxAfr3",
+  "mm10",
+  "Oimyakon"
+)
+
+os_barcode_suffixes <- c(
+  "hg38mm10dm6wuhCor1loxafr3ce11_100120",
+  "dm6",
+  "dmel_scaffold2",
+  "galGal4",
+  "hg38",
+  "hg38mm10dm6galGal4loxAfr3Oimyakon",
+  "loxAfr3",
+  "mm10",
+  "Oimyakon"
+)
+
+os_matched_files <- paste0("matched_streets_", os_barcode_suffixes, ".csv.gz")
 os_matched_streets <- data.frame(
-  Name = c("3K - hg38 mm10 dm6 wuhCor1 loxafr3 ce11", 
-           "dm6",
-           "dmel",
-           "galGal4",
-           "hg38",
-           "hg38 mm10 dm6 galGal4 loxAfr3O imyakon",
-           "loxAfr3",
-           "mm10",
-           "Oimyakon"),
-  link = c("http://hmsrsc-wulab-data.s3.amazonaws.com/barcodes/matched_streets_hg38mm10dm6wuhCor1loxafr3ce11_100120.csv",
-           "http://hmsrsc-wulab-data.s3.amazonaws.com/barcodes/matched_streets_dm6.csv",
-           "http://hmsrsc-wulab-data.s3.amazonaws.com/barcodes/matched_streets_dmel_scaffold2.csv",
-           "http://hmsrsc-wulab-data.s3.amazonaws.com/barcodes/matched_streets_galGal4.csv",
-           "http://hmsrsc-wulab-data.s3.amazonaws.com/barcodes/matched_streets_hg38.csv",
-           "http://hmsrsc-wulab-data.s3.amazonaws.com/barcodes/matched_streets_hg38mm10dm6galGal4loxAfr3Oimyakon.csv",
-           "http://hmsrsc-wulab-data.s3.amazonaws.com/barcodes/matched_streets_loxAfr3.csv",
-           "http://hmsrsc-wulab-data.s3.amazonaws.com/barcodes/matched_streets_mm10.csv",
-           "http://hmsrsc-wulab-data.s3.amazonaws.com/barcodes/matched_streets_Oimyakon.csv")
+  Name = os_barcode_organisms,
+  file = os_matched_files,
+  local_path = file.path("./barcodes", os_matched_files),
+  link = paste0(GITHUB_RELEASE_BASE, "/", os_matched_files),
+  stringsAsFactors = FALSE
 )
 
+os_street_files <- paste0("Streets_", os_barcode_suffixes, ".txt")
 os_street_barcodes <- data.frame(
-  Name = c("3K - hg38 mm10 dm6 wuhCor1 loxafr3 ce11", 
-           "dm6",
-           "dmel",
-           "galGal4",
-           "hg38",
-           "hg38 mm10 dm6 galGal4 loxAfr3O imyakon",
-           "loxAfr3",
-           "mm10",
-           "Oimyakon"),
-  link = c("http://hmsrsc-wulab-data.s3.amazonaws.com/barcodes/Streets_hg38mm10dm6wuhCor1loxafr3ce11_100120.txt",
-           "http://hmsrsc-wulab-data.s3.amazonaws.com/barcodes/Streets_dm6.txt",
-           "http://hmsrsc-wulab-data.s3.amazonaws.com/barcodes/Streets_dmel_scaffold2.txt",
-           "http://hmsrsc-wulab-data.s3.amazonaws.com/barcodes/Streets_galGal4.txt",
-           "http://hmsrsc-wulab-data.s3.amazonaws.com/barcodes/Streets_hg38.txt",
-           "http://hmsrsc-wulab-data.s3.amazonaws.com/barcodes/Streets_hg38mm10dm6galGal4loxAfr3Oimyakon.txt",
-           "http://hmsrsc-wulab-data.s3.amazonaws.com/barcodes/Streets_loxAfr3.txt",
-           "http://hmsrsc-wulab-data.s3.amazonaws.com/barcodes/Streets_mm10.txt",
-           "http://hmsrsc-wulab-data.s3.amazonaws.com/barcodes/Streets_Oimyakon.txt")
+  Name = os_barcode_organisms,
+  file = os_street_files,
+  local_path = file.path("./barcodes", os_street_files),
+  link = paste0(GITHUB_RELEASE_BASE, "/", os_street_files),
+  stringsAsFactors = FALSE
 )
 
+os_toes_files <- paste0("Toes_", os_barcode_suffixes, ".txt")
 os_toes_barcodes <- data.frame(
-  Name = c("3K - hg38 mm10 dm6 wuhCor1 loxafr3 ce11", 
-           "dm6",
-           "dmel",
-           "galGal4",
-           "hg38",
-           "hg38 mm10 dm6 galGal4 loxAfr3O imyakon",
-           "loxAfr3",
-           "mm10",
-           "Oimyakon"),
-  link = c("http://hmsrsc-wulab-data.s3.amazonaws.com/barcodes/Toes_hg38mm10dm6wuhCor1loxafr3ce11_100120.txt",
-           "http://hmsrsc-wulab-data.s3.amazonaws.com/barcodes/Toes_dm6.txt",
-           "http://hmsrsc-wulab-data.s3.amazonaws.com/barcodes/Toes_dmel_scaffold2.txt",
-           "http://hmsrsc-wulab-data.s3.amazonaws.com/barcodes/Toes_galGal4.txt",
-           "http://hmsrsc-wulab-data.s3.amazonaws.com/barcodes/Toes_hg38.txt",
-           "http://hmsrsc-wulab-data.s3.amazonaws.com/barcodes/Toes_hg38mm10dm6galGal4loxAfr3Oimyakon.txt",
-           "http://hmsrsc-wulab-data.s3.amazonaws.com/barcodes/Toes_loxAfr3.txt",
-           "http://hmsrsc-wulab-data.s3.amazonaws.com/barcodes/Toes_mm10.txt",
-           "http://hmsrsc-wulab-data.s3.amazonaws.com/barcodes/Toes_Oimyakon.txt")
+  Name = os_barcode_organisms,
+  file = os_toes_files,
+  local_path = file.path("./barcodes", os_toes_files),
+  link = paste0(GITHUB_RELEASE_BASE, "/", os_toes_files),
+  stringsAsFactors = FALSE
 )
 
 

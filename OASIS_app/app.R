@@ -1311,20 +1311,42 @@ server <- function(input, output, session) {
   # filter Oligopaints based on user input as to repeats, off-target score, max k-mer
   
   oligopaints_data <- reactive({
-    withProgress(message = 'Downloading data', value = 0, {
+    withProgress(message = 'Loading Oligopaint library', value = 0, {
       
-      # Step 1: Download and unzip file
-      incProgress(0.2, detail = "Downloading file...")
-      temp <- tempfile()
-      download.file(default_oligopaints[default_oligopaints$Name == input$organism_oligopaints, "link"], temp, mode = "wb")
+      source_ref <- resolve_reference_source(default_oligopaints, input$organism_oligopaints)
+      extract_dir <- tempfile("oligopaints_unzip_")
+      dir.create(extract_dir, recursive = TRUE)
+      temp_zip <- NULL
+      on.exit({
+        if (!is.null(temp_zip) && file.exists(temp_zip)) unlink(temp_zip)
+        if (dir.exists(extract_dir)) unlink(extract_dir, recursive = TRUE)
+      }, add = TRUE)
+      
+      # Step 1: Resolve local archive or download from GitHub Release
+      if (grepl("^https?://", source_ref)) {
+        incProgress(0.2, detail = "Downloading genome archive from GitHub...")
+        old_timeout <- getOption("timeout")
+        on.exit(options(timeout = old_timeout), add = TRUE)
+        options(timeout = max(1800, old_timeout))
+        temp_zip <- tempfile(fileext = ".zip")
+        download.file(source_ref, temp_zip, mode = "wb", method = "libcurl", quiet = TRUE)
+        zip_to_extract <- temp_zip
+      } else {
+        incProgress(0.2, detail = "Found local genome archive...")
+        zip_to_extract <- source_ref
+      }
       
       incProgress(0.3, detail = "Unzipping file...")
-      unzip(temp, exdir = tempdir())
-      file <- list.files(tempdir(), pattern = "\\.tsv$", full.names = TRUE)
+      unzip(zip_to_extract, exdir = extract_dir)
+      tsv_files <- list.files(extract_dir, pattern = "\\.tsv$", full.names = TRUE, recursive = TRUE)
+      tsv_files <- tsv_files[!grepl("^\\._", basename(tsv_files))]
+      if (length(tsv_files) == 0) {
+        stop(sprintf("No .tsv probe library found inside archive for %s", input$organism_oligopaints))
+      }
       
       # Step 2: Read and process file
       incProgress(0.4, detail = "Reading file...")
-      DT <- fread(file)
+      DT <- fread(tsv_files[1])
       setnames(DT, old = c("V1", "V2", "V3", "V4", "V5", "V6", "V7", "V8", "V9", "V10", "V11"), 
                new = c("chr", "start", "end", "sequence", "Tm", "on_target", "off_target", "is_repeat", "prob", "max_kmer", "probe_strand"))
       
@@ -1333,11 +1355,7 @@ server <- function(input, output, session) {
                  max_kmer <= input$k_mer_count & 
                  is_repeat != as.numeric(input$avoid_repeats)]
       
-      # Free up some RAM
-      incProgress(0.8, detail = "Cleaning up...")
-      unlink(temp)
-      
-      # Return data and finish progress
+      # Return data and finish progress (on.exit cleans up temp files)
       incProgress(1, detail = "Done.")
       return(DT)
       
@@ -3520,36 +3538,26 @@ server <- function(input, output, session) {
   
   
   
-  ### import from google drive toe sequences for OligoSTORM of the selected organism
+  ### import toe sequences for OligoSTORM of the selected organism (local bundle with GitHub Release fallback)
   toes <- reactive({
     
     if(!is.null(input$custom_os_seq)){
-      read_csv(input$custom_os_seq$datapath[1], col_names = "toes")
+      read_csv(input$custom_os_seq$datapath[1], col_names = "toes", show_col_types = FALSE)
     } else{
-    read_csv(os_toes_barcodes[os_toes_barcodes$Name == {input$organism}, 'link'], col_names = "toes")
+      read_csv(resolve_reference_source(os_toes_barcodes, input$organism), col_names = "toes", show_col_types = FALSE)
     }
-    # switch(input$organism,
-    #        # "3K - hg38 mm10 dm6 wuhCor1 loxafr3 ce11" = gsheet2tbl('https://drive.google.com/open?id=1cxeKxa8F3NDK7M856R_dAnWPXlWu8Fda6BwFoHt-whE'),
-    #        "3K - hg38 mm10 dm6 wuhCor1 loxafr3 ce11" = read_csv(os_toes_barcodes[os_toes_barcodes$Name == {input$organism}, 'link'], col_names = "toes"),
-    #        "dm6" = gsheet2tbl('https://drive.google.com/open?id=1f3D1ysew8yQJteGRzMiMwacbvjqi3aq8jCc1NmPlQyc'),
-    #        "mouse" = gsheet2tbl('https://drive.google.com/open?id=1u7V7eTMDL_rqc9wT8DR3lTjM77vUs26MkDFSDmD8hN0'))
   }) %>% 
     bindEvent(input$organism)
   
   
-  ### import from google drive street sequences for OligoSTORM of the selected organism
+  ### import street sequences for OligoSTORM of the selected organism (local bundle with GitHub Release fallback)
   streets <- reactive({
     
     if(!is.null(input$custom_os_seq)){
-      read_csv(input$custom_os_seq$datapath[1], col_names = "streets")
+      read_csv(input$custom_os_seq$datapath[1], col_names = "streets", show_col_types = FALSE)
     } else{
-      read_csv(os_street_barcodes[os_street_barcodes$Name == input$organism, 'link'], col_names = "streets")
+      read_csv(resolve_reference_source(os_street_barcodes, input$organism), col_names = "streets", show_col_types = FALSE)
     }
-    # switch(input$organism,
-    #        # "3K - hg38 mm10 dm6 wuhCor1 loxafr3 ce11" = gsheet2tbl('https://drive.google.com/open?id=1tkQkwv90Hfy9FmcP0fotZ3tXTEq4BUDG9yGmq3coQ1Y'),
-    #        "3K - hg38 mm10 dm6 wuhCor1 loxafr3 ce11" = read_csv(os_street_barcodes[os_street_barcodes$Name == input$organism, 'link'], col_names = "streets"),
-    #        "dm6" = gsheet2tbl('https://drive.google.com/open?id=1cpQiOmU4yNp2EXkkmUwnErANXY-SzsxodC0BGewaUhs'),
-    #        "mouse" = gsheet2tbl('https://drive.google.com/open?id=1A9i6sw_j_JmgnRTyJSNgnGfI0M8zZzCAiIh5tKTMQWA'))
   }) %>% 
     bindEvent(input$organism)
   
@@ -3565,25 +3573,20 @@ server <- function(input, output, session) {
   # })
   #### END DELETE
   
-  ### import from google drive matched street table for OligoSTORM of the selected organism
+  ### import matched street table for OligoSTORM of the selected organism (local bundle with GitHub Release fallback)
   
   matched_streets <- reactive({
     
     if(!is.null(input$custom_os_seq)){
-      read_csv(input$custom_os_seq$datapath[1], col_names = "streets") %>% 
+      read_csv(input$custom_os_seq$datapath[1], col_names = "streets", show_col_types = FALSE) %>% 
         mutate(main = rownames_to_column(), 
                key = lag(main),
                value = 1) %>% 
         drop_na() %>% 
         select(main, key, value)
     } else{
-    read_csv(os_matched_streets[os_matched_streets$Name == {input$organism}, 'link'], col_names = T)
+      read_csv(resolve_reference_source(os_matched_streets, input$organism), col_names = TRUE, show_col_types = FALSE)
     }
-    # switch(input$organism,
-    #        # "3K - hg38 mm10 dm6 wuhCor1 loxafr3 ce11" = gsheet2tbl('https://drive.google.com/open?id=1Eh9ot2QJk35dw6b941g4Dqo5v-AEcXvltQKM572h7Xo'),
-    #        "3K - hg38 mm10 dm6 wuhCor1 loxafr3 ce11" = read_csv(os_matched_streets[os_matched_streets$Name == {input$organism}, 'link'], col_names = T),
-    #        "dm6" = gsheet2tbl('https://drive.google.com/open?id=1pg150tLPiDSln7p1k1laBf-BCCc4ZtsWRIVUgKr8j5k'),
-    #        "mouse" = gsheet2tbl('https://drive.google.com/open?id=1HsyWTXCx33XeiO-V9-FLEIfVtuo-SsH17lq1oGi38pk'))
   }) %>% 
     bindEvent(input$organism)
   

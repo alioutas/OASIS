@@ -23,6 +23,10 @@ Rscript requirements.R
 - A comprehensive summary report.
 - Order-ready text files for Oligopaints libraries, primers, and bridge/toe barcode sequences.
 
+## Reference data
+- **OligoSTORM barcode tables** (`Streets_*.txt`, `Toes_*.txt`, `matched_streets_*.csv.gz` across 9 organism sets) are bundled locally in `OASIS_app/barcodes/` (~23 MB total) for fast local loading on Posit Connect and local runs, and mirrored on the [OASIS GitHub Release (`reference-data-v1`)](https://github.com/alioutas/OASIS/releases/tag/reference-data-v1).
+- **Genome-wide Oligopaint libraries** (25 `*_all_newBalance.zip` archives) are hosted as release assets on [`reference-data-v1`](https://github.com/alioutas/OASIS/releases/tag/reference-data-v1) and downloaded automatically on demand when selecting a reference genome in Step 1. To avoid re-downloading archives locally, you can optionally place `.zip` files in `OASIS_app/oligopaints/` or set `OASIS_CACHE_DIR` to a folder containing them.
+
 ## Resources and walkthroughs
 - Video tutorial: https://youtu.be/-OBmgxL7BNo
 - Helper popovers draw from `help_files/*.md` (upload instructions, k-mer/off-target notes, etc.).
