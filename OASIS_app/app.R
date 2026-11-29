@@ -30,7 +30,7 @@ require(shinyWidgets)
 require(feather)
 # require(bedr)
 # require(tidygenomics)
-require(RBedtools) #install.packages("devtools") && devtools::install_github("vinay-swamy/RBedtools")
+# require(RBedtools) # RBedtools functions are vendored directly in ./utils/
 require(data.table)
 require(bsplus)
 require(bslib)

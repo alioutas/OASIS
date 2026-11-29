@@ -413,7 +413,7 @@ bedtools_merge_test <- function(x){
 
 intersect_coordinates <- function(y, x, correct_coor = T){
   require(tidyverse)
-  require(RBedtools)
+  # require(RBedtools) # vendored in ./utils/
   
   # if(correct_coor) {
   #   x <- x %>%

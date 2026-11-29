@@ -198,7 +198,28 @@ Amplification primers are usually ordered from IDT.
 
 
 ```{r primers, echo = F, warning=F, results='asis'} 
-
+render_primer_warning_panel <- function(message_html) {
+  cat(paste0(
+    "\n\n<div class='alert alert-danger' role='alert' style='",
+    "background-color: #fef2f2; ",
+    "border: 1px solid #f5c2c7; ",
+    "border-left: 5px solid #dc2626; ",
+    "border-radius: 6px; ",
+    "color: #7f1d1d; ",
+    "padding: 14px 18px; ",
+    "margin: 16px 0; ",
+    "box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);",
+    "'>",
+    "<div style='display: flex; align-items: center; font-weight: 700; font-size: 1.05em; color: #991b1b; margin-bottom: 4px;'>",
+    "<svg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='currentColor' viewBox='0 0 16 16' style='margin-right: 8px; flex-shrink: 0;'>",
+    "<path d='M8.982 1.566a1.13 1.13 0 0 0-1.96 0L.165 13.233c-.457.778.091 1.767.98 1.767h13.713c.889 0 1.438-.99.98-1.767zM8 5c.535 0 .954.462.9.995l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 5.995A.905.905 0 0 1 8 5m.002 6a1 1 0 1 1 0 2 1 1 0 0 1 0-2'/>",
+    "</svg>",
+    "Warning",
+    "</div>",
+    "<div style='line-height: 1.5;'>", message_html, "</div>",
+    "</div>\n\n"
+  ))
+}
 
 if(all(c("FWD_primers_out", "REV_primers_out") %in% names(params$amp_primers))) {
   cat("\n\n#### Universal Oligopaints library amplification Forward and Reverse primers \n\n")
@@ -213,21 +234,21 @@ if(all(c("FWD_primers_out", "REV_primers_out") %in% names(params$amp_primers))) 
   kable_styling(bootstrap_options = c("striped", "hover", "condensed", "responsive"))
   )
 } else if ("FWD_primers_out" %in% names(params$amp_primers) && !("REV_primers_out" %in% names(params$amp_primers))) {
-  cat("<span style='color: red;'>**Warning: **You did not choose any universal Reverse primers. You will not be able to amplify this library by PCR.</span>\n\n")
+  render_primer_warning_panel("You did not choose any universal <strong>Reverse</strong> primers. You will not be able to amplify this library by PCR.")
   cat("\n\n#### Universal Oligopaints library Forward primers \n\n")
   print(knitr::kable(params$amp_primers$FWD_primers_out)%>%
               scroll_box(width = "100%", height = "500px")%>%
   kable_styling(bootstrap_options = c("striped", "hover", "condensed", "responsive")))
 
 } else if (!("FWD_primers_out" %in% names(params$amp_primers)) && "REV_primers_out" %in% names(params$amp_primers)) {
-  cat("<span style='color: red;'>**Warning: **You did not choose any universal Forward primers. You will not be able to amplify this library by PCR.</span>\n\n")
+  render_primer_warning_panel("You did not choose any universal <strong>Forward</strong> primers. You will not be able to amplify this library by PCR.")
   cat("\n\n#### Universal Oligopaints library Reverse primers \n\n")
   print(knitr::kable(params$amp_primers$REV_primers_out)%>%
               scroll_box(width = "100%", height = "500px")%>%
   kable_styling(bootstrap_options = c("striped", "hover", "condensed", "responsive")))
 
 } else {
-  cat("<span style='color: red;'>**Warning: **You did not choose any Universal primers. You will not be able to amplify this library by PCR.</span>")
+  render_primer_warning_panel("You did not choose any <strong>Universal</strong> primers. You will not be able to amplify this library by PCR.")
 }
 
 ```

@@ -1,0 +1,27 @@
+# Configuration file generated for Posit Publisher.
+# Please review and modify as needed. See the documentation for more options:
+# https://github.com/posit-dev/publisher/blob/main/docs/configuration.md
+'$schema' = 'https://cdn.posit.co/publisher/schemas/posit-publishing-schema-v3.json'
+type = 'r-shiny'
+entrypoint = 'app.R'
+validate = true
+files = [
+  '/app.R',
+  '/renv.lock',
+  '/OASIS_report_2.Rmd',
+  '/google-analytics.html',
+  '/barcodes/**',
+  '/genome_coordinates/**',
+  '/help_files/**',
+  '/mpx/**',
+  '/utils/**',
+  '/www/**',
+  '!**/._*',
+  '!**/.DS_Store'
+]
+title = 'OASIS_app'
+
+[r]
+version = '4.4.1'
+package_file = 'renv.lock'
+package_manager = 'renv'
